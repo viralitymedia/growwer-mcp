@@ -913,7 +913,7 @@
                                 ]
                             },
                             "competitiveFees": {
-                                "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, a fee above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with to that fee, and lowers by 1 EUR one fee of a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
+                                "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, the post fee that keeps the media from being competitive, only as far as needed, and keeps the other: that fee, when above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with, is lowered to that fee, and lowered by 1 EUR on a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
                                 "allOf": [
                                     {
                                         "required": [
@@ -1098,7 +1098,7 @@
                         ],
                         "properties": {
                             "warnings": {
-                                "description": "What the save left to know, empty when nothing. `saved_above_competitors`: the fees were saved, but the media still lists above the marketplaces that list the same domain cheaper, and some fee would list it under them. `saved_not_recommended`: the same, for a save that raised a fee or added a side or link type: the media is not recommended in buyers' projects while it lists above them, and stays in the catalogue. `details.competitiveFees` holds the highest fee of each side that lists it under them (`feeWhenSellerWritesPost`, `feeWhenSellerDoesNotWritePost`, null when none does or the media does not offer that side) and `details.competitorCount` how many marketplaces those are, never which nor their prices.",
+                                "description": "Warnings about the save, empty when there are none. `saved_above_competitors`: the fees were saved, but the media still lists above the marketplaces that list the same domain cheaper, and some fee would list it under them. `saved_not_recommended`: the same, for a save that raised a fee or added a side or link type: the media is not recommended in buyers' projects while it lists above them, and stays in the catalogue. For either competition warning, `details.competitiveFees` holds the highest fee of each side that lists it under them (`feeWhenSellerWritesPost`, `feeWhenSellerDoesNotWritePost`, null when none does, the media does not offer that side, or no fee of that side keeps the media from being competitive, so that none needs lowering) and `details.competitorCount` how many marketplaces those are, never which nor their prices. On PATCH and bulk update, `saved_cancels_accepted_proposals` may also appear with `details.count`, the number of accepted managed-service proposals this save will cancel within a few minutes.",
                                 "type": "array",
                                 "items": {
                                     "required": [
@@ -1111,7 +1111,8 @@
                                             "type": "string",
                                             "enum": [
                                                 "saved_above_competitors",
-                                                "saved_not_recommended"
+                                                "saved_not_recommended",
+                                                "saved_cancels_accepted_proposals"
                                             ]
                                         },
                                         "message": {
@@ -1119,10 +1120,6 @@
                                             "example": "Saved. The media still lists above the marketplaces that list the same domain cheaper. Setting the fees at most at the competitive fees in details lists it under them."
                                         },
                                         "details": {
-                                            "required": [
-                                                "competitiveFees",
-                                                "competitorCount"
-                                            ],
                                             "properties": {
                                                 "competitiveFees": {
                                                     "required": [
@@ -1192,6 +1189,11 @@
                                                 "competitorCount": {
                                                     "type": "integer",
                                                     "example": 1
+                                                },
+                                                "count": {
+                                                    "description": "Number of accepted managed-service proposals the save will cancel. Present for saved_cancels_accepted_proposals.",
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 }
                                             },
                                             "type": "object"
@@ -2046,6 +2048,2099 @@
                 "readOnlyHint": false,
                 "destructiveHint": true,
                 "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "growwer_bulk_create_seller_medias",
+            "title": "Register up to 50 seller medias",
+            "description": "Use this when a seller wants to register up to 50 websites of theirs at once. Each item follows the single registration rules and has its own result. Retry failed items in a new call with a new requestId. Each item costs one rate-limit unit.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "requestId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._:-]{8,128}$",
+                        "description": "Required. A new UUID for each distinct write (8 to 128 letters, digits, \".\", \"_\", \":\" or \"-\"). Calling the tool again with the same requestId and arguments returns the first result without writing twice; send a new one for a new write."
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "rootUrl",
+                                "typology",
+                                "country",
+                                "language",
+                                "topics",
+                                "postOffer",
+                                "acceptMediaPublishingTerms",
+                                "declareMediaOwnership"
+                            ],
+                            "properties": {
+                                "rootUrl": {
+                                    "type": "string",
+                                    "example": "https://www.example.com"
+                                },
+                                "typology": {
+                                    "type": "string",
+                                    "enum": [
+                                        "blog",
+                                        "press"
+                                    ]
+                                },
+                                "country": {
+                                    "description": "A country code from GET /vocabulary.",
+                                    "type": "string",
+                                    "example": "ES"
+                                },
+                                "language": {
+                                    "description": "A language code from GET /vocabulary.",
+                                    "type": "string",
+                                    "example": "es"
+                                },
+                                "topics": {
+                                    "description": "Topic ids from GET /vocabulary.",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "maxItems": 100,
+                                    "minItems": 1,
+                                    "uniqueItems": true
+                                },
+                                "bannedTopics": {
+                                    "description": "The topic ids from GET /vocabulary the media refuses.",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "maxItems": 100,
+                                    "uniqueItems": true
+                                },
+                                "postOffer": {
+                                    "required": [
+                                        "pricingOptions",
+                                        "maximumLinks"
+                                    ],
+                                    "properties": {
+                                        "pricingOptions": {
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "linkType"
+                                                ],
+                                                "properties": {
+                                                    "linkType": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "dofollow",
+                                                            "nofollow",
+                                                            "citation"
+                                                        ]
+                                                    },
+                                                    "feeWhenSellerWritesPost": {
+                                                        "required": [
+                                                            "amount",
+                                                            "currency"
+                                                        ],
+                                                        "properties": {
+                                                            "amount": {
+                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                "type": "integer",
+                                                                "example": 12500
+                                                            },
+                                                            "currency": {
+                                                                "description": "ISO 4217 currency code.",
+                                                                "type": "string",
+                                                                "example": "EUR"
+                                                            }
+                                                        },
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "description": "What you are paid for a post you write; null or left out when you do not offer it."
+                                                    },
+                                                    "feeWhenSellerDoesNotWritePost": {
+                                                        "required": [
+                                                            "amount",
+                                                            "currency"
+                                                        ],
+                                                        "properties": {
+                                                            "amount": {
+                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                "type": "integer",
+                                                                "example": 12500
+                                                            },
+                                                            "currency": {
+                                                                "description": "ISO 4217 currency code.",
+                                                                "type": "string",
+                                                                "example": "EUR"
+                                                            }
+                                                        },
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "description": "What you are paid for a post the buyer or Growwer writes; null or left out when you do not offer it."
+                                                    }
+                                                },
+                                                "type": "object"
+                                            },
+                                            "minItems": 1
+                                        },
+                                        "maximumLinks": {
+                                            "type": "integer",
+                                            "maximum": 4,
+                                            "minimum": 1
+                                        },
+                                        "advertisingLabellingPolicy": {
+                                            "type": "string",
+                                            "enum": [
+                                                "always",
+                                                "never"
+                                            ]
+                                        },
+                                        "promotedSocialNetworks": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "twitter",
+                                                    "instagram",
+                                                    "facebook",
+                                                    "pinterest",
+                                                    "tumblr",
+                                                    "newsletter"
+                                                ]
+                                            },
+                                            "uniqueItems": true
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "linkAdditionOffer": {
+                                    "required": [
+                                        "pricingOptions"
+                                    ],
+                                    "properties": {
+                                        "pricingOptions": {
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "linkType",
+                                                    "fee"
+                                                ],
+                                                "properties": {
+                                                    "linkType": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "dofollow",
+                                                            "nofollow",
+                                                            "citation"
+                                                        ]
+                                                    },
+                                                    "fee": {
+                                                        "required": [
+                                                            "amount",
+                                                            "currency"
+                                                        ],
+                                                        "properties": {
+                                                            "amount": {
+                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                "type": "integer",
+                                                                "example": 12500
+                                                            },
+                                                            "currency": {
+                                                                "description": "ISO 4217 currency code.",
+                                                                "type": "string",
+                                                                "example": "EUR"
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "description": "Your base fee for adding a link of this type."
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                "extraServices": {
+                                    "type": "array",
+                                    "items": {
+                                        "required": [
+                                            "name",
+                                            "cost"
+                                        ],
+                                        "properties": {
+                                            "name": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "list_on_homepage",
+                                                    "extra_charge_for_sensitive_topic"
+                                                ]
+                                            },
+                                            "cost": {
+                                                "required": [
+                                                    "amount",
+                                                    "currency"
+                                                ],
+                                                "properties": {
+                                                    "amount": {
+                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                        "type": "integer",
+                                                        "example": 12500
+                                                    },
+                                                    "currency": {
+                                                        "description": "ISO 4217 currency code.",
+                                                        "type": "string",
+                                                        "example": "EUR"
+                                                    }
+                                                },
+                                                "type": "object",
+                                                "description": "What you are paid for the extra service."
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "acceptMediaPublishingTerms": {
+                                    "description": "Must be true: you accept the media publishing terms.",
+                                    "type": "boolean",
+                                    "enum": [
+                                        true
+                                    ]
+                                },
+                                "declareMediaOwnership": {
+                                    "description": "Must be true: you own or manage this media.",
+                                    "type": "boolean",
+                                    "enum": [
+                                        true
+                                    ]
+                                }
+                            },
+                            "type": "object",
+                            "example": {
+                                "rootUrl": "https://www.example.com",
+                                "typology": "blog",
+                                "country": "ES",
+                                "language": "es",
+                                "topics": [
+                                    3,
+                                    7
+                                ],
+                                "bannedTopics": [
+                                    12
+                                ],
+                                "postOffer": {
+                                    "pricingOptions": [
+                                        {
+                                            "linkType": "dofollow",
+                                            "feeWhenSellerWritesPost": {
+                                                "amount": 12000,
+                                                "currency": "EUR"
+                                            },
+                                            "feeWhenSellerDoesNotWritePost": {
+                                                "amount": 10000,
+                                                "currency": "EUR"
+                                            }
+                                        }
+                                    ],
+                                    "maximumLinks": 2,
+                                    "advertisingLabellingPolicy": "always",
+                                    "promotedSocialNetworks": [
+                                        "twitter"
+                                    ]
+                                },
+                                "linkAdditionOffer": {
+                                    "pricingOptions": [
+                                        {
+                                            "linkType": "dofollow",
+                                            "fee": {
+                                                "amount": 6000,
+                                                "currency": "EUR"
+                                            }
+                                        }
+                                    ]
+                                },
+                                "extraServices": [
+                                    {
+                                        "name": "list_on_homepage",
+                                        "cost": {
+                                            "amount": 5000,
+                                            "currency": "EUR"
+                                        }
+                                    }
+                                ],
+                                "acceptMediaPublishingTerms": true,
+                                "declareMediaOwnership": true
+                            },
+                            "additionalProperties": false
+                        },
+                        "maxItems": 50,
+                        "minItems": 1
+                    }
+                },
+                "required": [
+                    "requestId",
+                    "items"
+                ],
+                "additionalProperties": false
+            },
+            "outputSchema": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "description": "Results in request order. Each item reports the status its single-media request would return.",
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "index",
+                                "status",
+                                "media",
+                                "warnings",
+                                "error"
+                            ],
+                            "properties": {
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "status": {
+                                    "description": "HTTP status of the item, such as 201, 409, 422 or 500.",
+                                    "type": "integer"
+                                },
+                                "media": {
+                                    "description": "The saved media, or null when the item failed.",
+                                    "required": [
+                                        "id",
+                                        "domain",
+                                        "url",
+                                        "typology",
+                                        "state",
+                                        "deactivationStrikes",
+                                        "country",
+                                        "language",
+                                        "topics",
+                                        "bannedTopics",
+                                        "providerComments",
+                                        "publicationRate",
+                                        "averageDaysToPublication",
+                                        "numPublishedOrders",
+                                        "onHoliday",
+                                        "flashOffer",
+                                        "postOffer",
+                                        "linkAdditionOffer",
+                                        "competitiveFees",
+                                        "competitiveFeesByLinkType",
+                                        "createdAt"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "domain": {
+                                            "type": "string",
+                                            "example": "example.com"
+                                        },
+                                        "url": {
+                                            "description": "The media's root URL.",
+                                            "type": "string"
+                                        },
+                                        "typology": {
+                                            "type": "string",
+                                            "enum": [
+                                                "blog",
+                                                "press"
+                                            ]
+                                        },
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "analyzing",
+                                                "pending_review",
+                                                "active",
+                                                "deactivated"
+                                            ]
+                                        },
+                                        "deactivationStrikes": {
+                                            "description": "How many times the media was deactivated for not publishing.",
+                                            "type": "integer"
+                                        },
+                                        "country": {
+                                            "description": "A country code, as in GET /vocabulary, or null for none.",
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "language": {
+                                            "description": "A language code, as in GET /vocabulary.",
+                                            "type": "string"
+                                        },
+                                        "topics": {
+                                            "description": "Topic ids, as in GET /vocabulary.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "bannedTopics": {
+                                            "description": "The topic ids the media refuses, as in GET /vocabulary.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "providerComments": {
+                                            "description": "Your notes for buyers, or null for none.",
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "publicationRate": {
+                                            "description": "The share of the media's orders that were published, in percent, or null without orders.",
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "averageDaysToPublication": {
+                                            "description": "The average days from order to publication, or null without published orders.",
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "numPublishedOrders": {
+                                            "type": "integer"
+                                        },
+                                        "onHoliday": {
+                                            "type": "boolean"
+                                        },
+                                        "flashOffer": {
+                                            "description": "The offer running, a time-limited discount, or null. Its discount is in `currentCost`, never in the fees.",
+                                            "required": [
+                                                "discountPercent",
+                                                "endsAt"
+                                            ],
+                                            "properties": {
+                                                "discountPercent": {
+                                                    "type": "integer"
+                                                },
+                                                "endsAt": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ]
+                                        },
+                                        "postOffer": {
+                                            "required": [
+                                                "pricingOptions",
+                                                "maximumLinks",
+                                                "advertisingLabellingPolicy",
+                                                "promotedSocialNetworks",
+                                                "extraServices"
+                                            ],
+                                            "properties": {
+                                                "pricingOptions": {
+                                                    "description": "One entry per link type you offer.",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "required": [
+                                                                    "feeWhenSellerWritesPost",
+                                                                    "feeWhenSellerDoesNotWritePost"
+                                                                ],
+                                                                "properties": {
+                                                                    "feeWhenSellerWritesPost": {
+                                                                        "description": "What you are paid for a post you write, or null when you do not offer it.",
+                                                                        "allOf": [
+                                                                            {
+                                                                                "required": [
+                                                                                    "amount",
+                                                                                    "currency"
+                                                                                ],
+                                                                                "properties": {
+                                                                                    "amount": {
+                                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                        "type": "integer",
+                                                                                        "example": 12500
+                                                                                    },
+                                                                                    "currency": {
+                                                                                        "description": "ISO 4217 currency code.",
+                                                                                        "type": "string",
+                                                                                        "example": "EUR"
+                                                                                    },
+                                                                                    "amountDecimal": {
+                                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                        "type": "string",
+                                                                                        "readOnly": true,
+                                                                                        "example": "125.00"
+                                                                                    }
+                                                                                },
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    },
+                                                                    "feeWhenSellerDoesNotWritePost": {
+                                                                        "description": "What you are paid for a post the buyer or Growwer writes, or null when you do not offer it.",
+                                                                        "allOf": [
+                                                                            {
+                                                                                "required": [
+                                                                                    "amount",
+                                                                                    "currency"
+                                                                                ],
+                                                                                "properties": {
+                                                                                    "amount": {
+                                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                        "type": "integer",
+                                                                                        "example": 12500
+                                                                                    },
+                                                                                    "currency": {
+                                                                                        "description": "ISO 4217 currency code.",
+                                                                                        "type": "string",
+                                                                                        "example": "EUR"
+                                                                                    },
+                                                                                    "amountDecimal": {
+                                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                        "type": "string",
+                                                                                        "readOnly": true,
+                                                                                        "example": "125.00"
+                                                                                    }
+                                                                                },
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            },
+                                                            {
+                                                                "required": [
+                                                                    "linkType",
+                                                                    "currentCost"
+                                                                ],
+                                                                "properties": {
+                                                                    "linkType": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "dofollow",
+                                                                            "nofollow",
+                                                                            "citation"
+                                                                        ]
+                                                                    },
+                                                                    "currentCost": {
+                                                                        "description": "What you are paid now for the link type, the discount of a running offer (`flashOffer`) included; read-only. Null when the link type has no current pricing.",
+                                                                        "allOf": [
+                                                                            {
+                                                                                "required": [
+                                                                                    "amount",
+                                                                                    "currency"
+                                                                                ],
+                                                                                "properties": {
+                                                                                    "amount": {
+                                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                        "type": "integer",
+                                                                                        "example": 12500
+                                                                                    },
+                                                                                    "currency": {
+                                                                                        "description": "ISO 4217 currency code.",
+                                                                                        "type": "string",
+                                                                                        "example": "EUR"
+                                                                                    },
+                                                                                    "amountDecimal": {
+                                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                        "type": "string",
+                                                                                        "readOnly": true,
+                                                                                        "example": "125.00"
+                                                                                    }
+                                                                                },
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "maximumLinks": {
+                                                    "description": "How many links a sponsored post may hold, 1 to 4.",
+                                                    "type": "integer"
+                                                },
+                                                "advertisingLabellingPolicy": {
+                                                    "description": "Whether sponsored posts are labelled as advertising.",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "always",
+                                                        "never"
+                                                    ]
+                                                },
+                                                "promotedSocialNetworks": {
+                                                    "description": "The social networks sponsored posts are promoted on.",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "twitter",
+                                                            "instagram",
+                                                            "facebook",
+                                                            "pinterest",
+                                                            "tumblr",
+                                                            "newsletter"
+                                                        ]
+                                                    }
+                                                },
+                                                "extraServices": {
+                                                    "description": "Read here, but PATCH /seller/medias/{id} and POST /seller/medias take it at the top level of the body.",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "name",
+                                                            "cost"
+                                                        ],
+                                                        "properties": {
+                                                            "name": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "list_on_homepage",
+                                                                    "extra_charge_for_sensitive_topic"
+                                                                ]
+                                                            },
+                                                            "cost": {
+                                                                "description": "What you are paid for the extra service.",
+                                                                "allOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "amount",
+                                                                            "currency"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "amount": {
+                                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                "type": "integer",
+                                                                                "example": 12500
+                                                                            },
+                                                                            "currency": {
+                                                                                "description": "ISO 4217 currency code.",
+                                                                                "type": "string",
+                                                                                "example": "EUR"
+                                                                            },
+                                                                            "amountDecimal": {
+                                                                                "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                "type": "string",
+                                                                                "readOnly": true,
+                                                                                "example": "125.00"
+                                                                            }
+                                                                        },
+                                                                        "type": "object"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "linkAdditionOffer": {
+                                            "description": "Adding a link to an existing article, or null when you do not offer it.",
+                                            "required": [
+                                                "pricingOptions"
+                                            ],
+                                            "properties": {
+                                                "pricingOptions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "linkType",
+                                                            "fee",
+                                                            "currentCost"
+                                                        ],
+                                                        "properties": {
+                                                            "linkType": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "dofollow",
+                                                                    "nofollow",
+                                                                    "citation"
+                                                                ]
+                                                            },
+                                                            "fee": {
+                                                                "description": "Your base fee for the link type.",
+                                                                "allOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "amount",
+                                                                            "currency"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "amount": {
+                                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                "type": "integer",
+                                                                                "example": 12500
+                                                                            },
+                                                                            "currency": {
+                                                                                "description": "ISO 4217 currency code.",
+                                                                                "type": "string",
+                                                                                "example": "EUR"
+                                                                            },
+                                                                            "amountDecimal": {
+                                                                                "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                "type": "string",
+                                                                                "readOnly": true,
+                                                                                "example": "125.00"
+                                                                            }
+                                                                        },
+                                                                        "type": "object"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "currentCost": {
+                                                                "description": "What you are paid now for the link type, the discount of a running offer (`flashOffer`) included; read-only.",
+                                                                "allOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "amount",
+                                                                            "currency"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "amount": {
+                                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                "type": "integer",
+                                                                                "example": 12500
+                                                                            },
+                                                                            "currency": {
+                                                                                "description": "ISO 4217 currency code.",
+                                                                                "type": "string",
+                                                                                "example": "EUR"
+                                                                            },
+                                                                            "amountDecimal": {
+                                                                                "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                "type": "string",
+                                                                                "readOnly": true,
+                                                                                "example": "125.00"
+                                                                            }
+                                                                        },
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                }
+                                            },
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ]
+                                        },
+                                        "competitiveFees": {
+                                            "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, the post fee that keeps the media from being competitive, only as far as needed, and keeps the other: that fee, when above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with, is lowered to that fee, and lowered by 1 EUR on a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
+                                            "allOf": [
+                                                {
+                                                    "required": [
+                                                        "feeWhenSellerWritesPost",
+                                                        "feeWhenSellerDoesNotWritePost"
+                                                    ],
+                                                    "properties": {
+                                                        "feeWhenSellerWritesPost": {
+                                                            "description": "What you are paid for a post you write, or null when you do not offer it.",
+                                                            "allOf": [
+                                                                {
+                                                                    "required": [
+                                                                        "amount",
+                                                                        "currency"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "amount": {
+                                                                            "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                            "type": "integer",
+                                                                            "example": 12500
+                                                                        },
+                                                                        "currency": {
+                                                                            "description": "ISO 4217 currency code.",
+                                                                            "type": "string",
+                                                                            "example": "EUR"
+                                                                        },
+                                                                        "amountDecimal": {
+                                                                            "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                            "type": "string",
+                                                                            "readOnly": true,
+                                                                            "example": "125.00"
+                                                                        }
+                                                                    },
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        },
+                                                        "feeWhenSellerDoesNotWritePost": {
+                                                            "description": "What you are paid for a post the buyer or Growwer writes, or null when you do not offer it.",
+                                                            "allOf": [
+                                                                {
+                                                                    "required": [
+                                                                        "amount",
+                                                                        "currency"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "amount": {
+                                                                            "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                            "type": "integer",
+                                                                            "example": 12500
+                                                                        },
+                                                                        "currency": {
+                                                                            "description": "ISO 4217 currency code.",
+                                                                            "type": "string",
+                                                                            "example": "EUR"
+                                                                        },
+                                                                        "amountDecimal": {
+                                                                            "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                            "type": "string",
+                                                                            "readOnly": true,
+                                                                            "example": "125.00"
+                                                                        }
+                                                                    },
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    },
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        "competitiveFeesByLinkType": {
+                                            "description": "The fees POST /seller/medias/{id}/apply-competitive-fees would set, per link type: one entry per link type it lowers, in the order dofollow, nofollow, citation, or null when it suggests none (exactly when `competitiveFees` is null). Per side, the highest of these is `competitiveFees`.",
+                                            "type": [
+                                                "array",
+                                                "null"
+                                            ],
+                                            "items": {
+                                                "required": [
+                                                    "linkType",
+                                                    "feeWhenSellerWritesPost",
+                                                    "feeWhenSellerDoesNotWritePost"
+                                                ],
+                                                "properties": {
+                                                    "linkType": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "dofollow",
+                                                            "nofollow",
+                                                            "citation"
+                                                        ]
+                                                    },
+                                                    "feeWhenSellerWritesPost": {
+                                                        "description": "The fee the apply sets for a post you write on this link type, or null when it keeps your fee on that side.",
+                                                        "allOf": [
+                                                            {
+                                                                "required": [
+                                                                    "amount",
+                                                                    "currency"
+                                                                ],
+                                                                "properties": {
+                                                                    "amount": {
+                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                        "type": "integer",
+                                                                        "example": 12500
+                                                                    },
+                                                                    "currency": {
+                                                                        "description": "ISO 4217 currency code.",
+                                                                        "type": "string",
+                                                                        "example": "EUR"
+                                                                    },
+                                                                    "amountDecimal": {
+                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                        "type": "string",
+                                                                        "readOnly": true,
+                                                                        "example": "125.00"
+                                                                    }
+                                                                },
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    "feeWhenSellerDoesNotWritePost": {
+                                                        "description": "The fee the apply sets for a post the buyer or Growwer writes on this link type, or null when it keeps your fee on that side.",
+                                                        "allOf": [
+                                                            {
+                                                                "required": [
+                                                                    "amount",
+                                                                    "currency"
+                                                                ],
+                                                                "properties": {
+                                                                    "amount": {
+                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                        "type": "integer",
+                                                                        "example": 12500
+                                                                    },
+                                                                    "currency": {
+                                                                        "description": "ISO 4217 currency code.",
+                                                                        "type": "string",
+                                                                        "example": "EUR"
+                                                                    },
+                                                                    "amountDecimal": {
+                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                        "type": "string",
+                                                                        "readOnly": true,
+                                                                        "example": "125.00"
+                                                                    }
+                                                                },
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        },
+                                        "createdAt": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ]
+                                },
+                                "warnings": {
+                                    "description": "Always empty for a create.",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object"
+                                    },
+                                    "maxItems": 0
+                                },
+                                "error": {
+                                    "description": "The item error (paths are relative to the item), or null when the item saved.",
+                                    "required": [
+                                        "code",
+                                        "message",
+                                        "requestId"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "description": "A stable, machine-readable error code.",
+                                            "type": "string",
+                                            "example": "unauthorized"
+                                        },
+                                        "message": {
+                                            "description": "A human-readable explanation. It may change.",
+                                            "type": "string"
+                                        },
+                                        "requestId": {
+                                            "description": "UUID v4 generated per request, or the `X-Request-Id` you sent. Quote it when reporting a problem.",
+                                            "type": "string",
+                                            "example": "9b2f6c1e-4d7a-4e3b-8a5f-2c1d0e9f7a64"
+                                        },
+                                        "details": {
+                                            "description": "Extra data on some errors, such as the invalid fields of a validation_failed error.",
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        }
+                                    },
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "type": "object"
+                        }
+                    }
+                },
+                "required": [
+                    "items"
+                ]
+            },
+            "annotations": {
+                "title": "Register up to 50 seller medias",
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": false,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "growwer_bulk_update_seller_medias",
+            "title": "Edit up to 50 seller medias",
+            "description": "Use this when a seller wants to edit up to 50 of their medias. Send each id and the changed fields. The user is asked to confirm before saving. The tool returns one result per item. Retry failed items in a new call with a new requestId. Each item costs one rate-limit unit.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "requestId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._:-]{8,128}$",
+                        "description": "Required. A new UUID for each distinct write (8 to 128 letters, digits, \".\", \"_\", \":\" or \"-\"). Calling the tool again with the same requestId and arguments returns the first result without writing twice; send a new one for a new write."
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "id"
+                            ],
+                            "properties": {
+                                "typology": {
+                                    "type": "string",
+                                    "enum": [
+                                        "blog",
+                                        "press"
+                                    ]
+                                },
+                                "postOffer": {
+                                    "properties": {
+                                        "pricingOptions": {
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "linkType"
+                                                ],
+                                                "properties": {
+                                                    "linkType": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "dofollow",
+                                                            "nofollow",
+                                                            "citation"
+                                                        ]
+                                                    },
+                                                    "feeWhenSellerWritesPost": {
+                                                        "required": [
+                                                            "amount",
+                                                            "currency"
+                                                        ],
+                                                        "properties": {
+                                                            "amount": {
+                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                "type": "integer",
+                                                                "example": 12500
+                                                            },
+                                                            "currency": {
+                                                                "description": "ISO 4217 currency code.",
+                                                                "type": "string",
+                                                                "example": "EUR"
+                                                            }
+                                                        },
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "description": "What you are paid for a post you write. Set null or omit when you do not offer it."
+                                                    },
+                                                    "feeWhenSellerDoesNotWritePost": {
+                                                        "required": [
+                                                            "amount",
+                                                            "currency"
+                                                        ],
+                                                        "properties": {
+                                                            "amount": {
+                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                "type": "integer",
+                                                                "example": 12500
+                                                            },
+                                                            "currency": {
+                                                                "description": "ISO 4217 currency code.",
+                                                                "type": "string",
+                                                                "example": "EUR"
+                                                            }
+                                                        },
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "description": "What you are paid for a post the buyer or Growwer writes. Set null or omit when you do not offer it."
+                                                    }
+                                                },
+                                                "type": "object"
+                                            },
+                                            "minItems": 1
+                                        },
+                                        "maximumLinks": {
+                                            "type": "integer",
+                                            "maximum": 4,
+                                            "minimum": 1
+                                        },
+                                        "advertisingLabellingPolicy": {
+                                            "type": "string",
+                                            "enum": [
+                                                "always",
+                                                "never"
+                                            ]
+                                        },
+                                        "promotedSocialNetworks": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "twitter",
+                                                    "instagram",
+                                                    "facebook",
+                                                    "pinterest",
+                                                    "tumblr",
+                                                    "newsletter"
+                                                ]
+                                            },
+                                            "uniqueItems": true
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "linkAdditionOffer": {
+                                    "required": [
+                                        "pricingOptions"
+                                    ],
+                                    "properties": {
+                                        "pricingOptions": {
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "linkType",
+                                                    "fee"
+                                                ],
+                                                "properties": {
+                                                    "linkType": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "dofollow",
+                                                            "nofollow",
+                                                            "citation"
+                                                        ]
+                                                    },
+                                                    "fee": {
+                                                        "required": [
+                                                            "amount",
+                                                            "currency"
+                                                        ],
+                                                        "properties": {
+                                                            "amount": {
+                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                "type": "integer",
+                                                                "example": 12500
+                                                            },
+                                                            "currency": {
+                                                                "description": "ISO 4217 currency code.",
+                                                                "type": "string",
+                                                                "example": "EUR"
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "description": "Your base fee for adding a link of this type."
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                "extraServices": {
+                                    "type": "array",
+                                    "items": {
+                                        "required": [
+                                            "name",
+                                            "cost"
+                                        ],
+                                        "properties": {
+                                            "name": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "list_on_homepage",
+                                                    "extra_charge_for_sensitive_topic"
+                                                ]
+                                            },
+                                            "cost": {
+                                                "required": [
+                                                    "amount",
+                                                    "currency"
+                                                ],
+                                                "properties": {
+                                                    "amount": {
+                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                        "type": "integer",
+                                                        "example": 12500
+                                                    },
+                                                    "currency": {
+                                                        "description": "ISO 4217 currency code.",
+                                                        "type": "string",
+                                                        "example": "EUR"
+                                                    }
+                                                },
+                                                "type": "object",
+                                                "description": "What you are paid for the extra service."
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "id": {
+                                    "type": "string"
+                                }
+                            },
+                            "type": "object",
+                            "additionalProperties": false
+                        },
+                        "maxItems": 50,
+                        "minItems": 1
+                    }
+                },
+                "required": [
+                    "requestId",
+                    "items"
+                ],
+                "additionalProperties": false
+            },
+            "outputSchema": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "description": "Results in request order. Each item reports the status its single-media request would return.",
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "index",
+                                "status",
+                                "media",
+                                "warnings",
+                                "error"
+                            ],
+                            "properties": {
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "status": {
+                                    "description": "HTTP status of the item, such as 200, 404, 422 or 500.",
+                                    "type": "integer"
+                                },
+                                "media": {
+                                    "description": "The saved media, or null when the item failed.",
+                                    "required": [
+                                        "id",
+                                        "domain",
+                                        "url",
+                                        "typology",
+                                        "state",
+                                        "deactivationStrikes",
+                                        "country",
+                                        "language",
+                                        "topics",
+                                        "bannedTopics",
+                                        "providerComments",
+                                        "publicationRate",
+                                        "averageDaysToPublication",
+                                        "numPublishedOrders",
+                                        "onHoliday",
+                                        "flashOffer",
+                                        "postOffer",
+                                        "linkAdditionOffer",
+                                        "competitiveFees",
+                                        "competitiveFeesByLinkType",
+                                        "createdAt"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "domain": {
+                                            "type": "string",
+                                            "example": "example.com"
+                                        },
+                                        "url": {
+                                            "description": "The media's root URL.",
+                                            "type": "string"
+                                        },
+                                        "typology": {
+                                            "type": "string",
+                                            "enum": [
+                                                "blog",
+                                                "press"
+                                            ]
+                                        },
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "analyzing",
+                                                "pending_review",
+                                                "active",
+                                                "deactivated"
+                                            ]
+                                        },
+                                        "deactivationStrikes": {
+                                            "description": "How many times the media was deactivated for not publishing.",
+                                            "type": "integer"
+                                        },
+                                        "country": {
+                                            "description": "A country code, as in GET /vocabulary, or null for none.",
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "language": {
+                                            "description": "A language code, as in GET /vocabulary.",
+                                            "type": "string"
+                                        },
+                                        "topics": {
+                                            "description": "Topic ids, as in GET /vocabulary.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "bannedTopics": {
+                                            "description": "The topic ids the media refuses, as in GET /vocabulary.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "providerComments": {
+                                            "description": "Your notes for buyers, or null for none.",
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "publicationRate": {
+                                            "description": "The share of the media's orders that were published, in percent, or null without orders.",
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "averageDaysToPublication": {
+                                            "description": "The average days from order to publication, or null without published orders.",
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "numPublishedOrders": {
+                                            "type": "integer"
+                                        },
+                                        "onHoliday": {
+                                            "type": "boolean"
+                                        },
+                                        "flashOffer": {
+                                            "description": "The offer running, a time-limited discount, or null. Its discount is in `currentCost`, never in the fees.",
+                                            "required": [
+                                                "discountPercent",
+                                                "endsAt"
+                                            ],
+                                            "properties": {
+                                                "discountPercent": {
+                                                    "type": "integer"
+                                                },
+                                                "endsAt": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ]
+                                        },
+                                        "postOffer": {
+                                            "required": [
+                                                "pricingOptions",
+                                                "maximumLinks",
+                                                "advertisingLabellingPolicy",
+                                                "promotedSocialNetworks",
+                                                "extraServices"
+                                            ],
+                                            "properties": {
+                                                "pricingOptions": {
+                                                    "description": "One entry per link type you offer.",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "allOf": [
+                                                            {
+                                                                "required": [
+                                                                    "feeWhenSellerWritesPost",
+                                                                    "feeWhenSellerDoesNotWritePost"
+                                                                ],
+                                                                "properties": {
+                                                                    "feeWhenSellerWritesPost": {
+                                                                        "description": "What you are paid for a post you write, or null when you do not offer it.",
+                                                                        "allOf": [
+                                                                            {
+                                                                                "required": [
+                                                                                    "amount",
+                                                                                    "currency"
+                                                                                ],
+                                                                                "properties": {
+                                                                                    "amount": {
+                                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                        "type": "integer",
+                                                                                        "example": 12500
+                                                                                    },
+                                                                                    "currency": {
+                                                                                        "description": "ISO 4217 currency code.",
+                                                                                        "type": "string",
+                                                                                        "example": "EUR"
+                                                                                    },
+                                                                                    "amountDecimal": {
+                                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                        "type": "string",
+                                                                                        "readOnly": true,
+                                                                                        "example": "125.00"
+                                                                                    }
+                                                                                },
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    },
+                                                                    "feeWhenSellerDoesNotWritePost": {
+                                                                        "description": "What you are paid for a post the buyer or Growwer writes, or null when you do not offer it.",
+                                                                        "allOf": [
+                                                                            {
+                                                                                "required": [
+                                                                                    "amount",
+                                                                                    "currency"
+                                                                                ],
+                                                                                "properties": {
+                                                                                    "amount": {
+                                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                        "type": "integer",
+                                                                                        "example": 12500
+                                                                                    },
+                                                                                    "currency": {
+                                                                                        "description": "ISO 4217 currency code.",
+                                                                                        "type": "string",
+                                                                                        "example": "EUR"
+                                                                                    },
+                                                                                    "amountDecimal": {
+                                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                        "type": "string",
+                                                                                        "readOnly": true,
+                                                                                        "example": "125.00"
+                                                                                    }
+                                                                                },
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            },
+                                                            {
+                                                                "required": [
+                                                                    "linkType",
+                                                                    "currentCost"
+                                                                ],
+                                                                "properties": {
+                                                                    "linkType": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "dofollow",
+                                                                            "nofollow",
+                                                                            "citation"
+                                                                        ]
+                                                                    },
+                                                                    "currentCost": {
+                                                                        "description": "What you are paid now for the link type, the discount of a running offer (`flashOffer`) included; read-only. Null when the link type has no current pricing.",
+                                                                        "allOf": [
+                                                                            {
+                                                                                "required": [
+                                                                                    "amount",
+                                                                                    "currency"
+                                                                                ],
+                                                                                "properties": {
+                                                                                    "amount": {
+                                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                        "type": "integer",
+                                                                                        "example": 12500
+                                                                                    },
+                                                                                    "currency": {
+                                                                                        "description": "ISO 4217 currency code.",
+                                                                                        "type": "string",
+                                                                                        "example": "EUR"
+                                                                                    },
+                                                                                    "amountDecimal": {
+                                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                        "type": "string",
+                                                                                        "readOnly": true,
+                                                                                        "example": "125.00"
+                                                                                    }
+                                                                                },
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "maximumLinks": {
+                                                    "description": "How many links a sponsored post may hold, 1 to 4.",
+                                                    "type": "integer"
+                                                },
+                                                "advertisingLabellingPolicy": {
+                                                    "description": "Whether sponsored posts are labelled as advertising.",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "always",
+                                                        "never"
+                                                    ]
+                                                },
+                                                "promotedSocialNetworks": {
+                                                    "description": "The social networks sponsored posts are promoted on.",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "twitter",
+                                                            "instagram",
+                                                            "facebook",
+                                                            "pinterest",
+                                                            "tumblr",
+                                                            "newsletter"
+                                                        ]
+                                                    }
+                                                },
+                                                "extraServices": {
+                                                    "description": "Read here, but PATCH /seller/medias/{id} and POST /seller/medias take it at the top level of the body.",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "name",
+                                                            "cost"
+                                                        ],
+                                                        "properties": {
+                                                            "name": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "list_on_homepage",
+                                                                    "extra_charge_for_sensitive_topic"
+                                                                ]
+                                                            },
+                                                            "cost": {
+                                                                "description": "What you are paid for the extra service.",
+                                                                "allOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "amount",
+                                                                            "currency"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "amount": {
+                                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                "type": "integer",
+                                                                                "example": 12500
+                                                                            },
+                                                                            "currency": {
+                                                                                "description": "ISO 4217 currency code.",
+                                                                                "type": "string",
+                                                                                "example": "EUR"
+                                                                            },
+                                                                            "amountDecimal": {
+                                                                                "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                "type": "string",
+                                                                                "readOnly": true,
+                                                                                "example": "125.00"
+                                                                            }
+                                                                        },
+                                                                        "type": "object"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "linkAdditionOffer": {
+                                            "description": "Adding a link to an existing article, or null when you do not offer it.",
+                                            "required": [
+                                                "pricingOptions"
+                                            ],
+                                            "properties": {
+                                                "pricingOptions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "linkType",
+                                                            "fee",
+                                                            "currentCost"
+                                                        ],
+                                                        "properties": {
+                                                            "linkType": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "dofollow",
+                                                                    "nofollow",
+                                                                    "citation"
+                                                                ]
+                                                            },
+                                                            "fee": {
+                                                                "description": "Your base fee for the link type.",
+                                                                "allOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "amount",
+                                                                            "currency"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "amount": {
+                                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                "type": "integer",
+                                                                                "example": 12500
+                                                                            },
+                                                                            "currency": {
+                                                                                "description": "ISO 4217 currency code.",
+                                                                                "type": "string",
+                                                                                "example": "EUR"
+                                                                            },
+                                                                            "amountDecimal": {
+                                                                                "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                "type": "string",
+                                                                                "readOnly": true,
+                                                                                "example": "125.00"
+                                                                            }
+                                                                        },
+                                                                        "type": "object"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "currentCost": {
+                                                                "description": "What you are paid now for the link type, the discount of a running offer (`flashOffer`) included; read-only.",
+                                                                "allOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "amount",
+                                                                            "currency"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "amount": {
+                                                                                "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                                "type": "integer",
+                                                                                "example": 12500
+                                                                            },
+                                                                            "currency": {
+                                                                                "description": "ISO 4217 currency code.",
+                                                                                "type": "string",
+                                                                                "example": "EUR"
+                                                                            },
+                                                                            "amountDecimal": {
+                                                                                "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                                "type": "string",
+                                                                                "readOnly": true,
+                                                                                "example": "125.00"
+                                                                            }
+                                                                        },
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                }
+                                            },
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ]
+                                        },
+                                        "competitiveFees": {
+                                            "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, the post fee that keeps the media from being competitive, only as far as needed, and keeps the other: that fee, when above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with, is lowered to that fee, and lowered by 1 EUR on a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
+                                            "allOf": [
+                                                {
+                                                    "required": [
+                                                        "feeWhenSellerWritesPost",
+                                                        "feeWhenSellerDoesNotWritePost"
+                                                    ],
+                                                    "properties": {
+                                                        "feeWhenSellerWritesPost": {
+                                                            "description": "What you are paid for a post you write, or null when you do not offer it.",
+                                                            "allOf": [
+                                                                {
+                                                                    "required": [
+                                                                        "amount",
+                                                                        "currency"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "amount": {
+                                                                            "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                            "type": "integer",
+                                                                            "example": 12500
+                                                                        },
+                                                                        "currency": {
+                                                                            "description": "ISO 4217 currency code.",
+                                                                            "type": "string",
+                                                                            "example": "EUR"
+                                                                        },
+                                                                        "amountDecimal": {
+                                                                            "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                            "type": "string",
+                                                                            "readOnly": true,
+                                                                            "example": "125.00"
+                                                                        }
+                                                                    },
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        },
+                                                        "feeWhenSellerDoesNotWritePost": {
+                                                            "description": "What you are paid for a post the buyer or Growwer writes, or null when you do not offer it.",
+                                                            "allOf": [
+                                                                {
+                                                                    "required": [
+                                                                        "amount",
+                                                                        "currency"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "amount": {
+                                                                            "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                            "type": "integer",
+                                                                            "example": 12500
+                                                                        },
+                                                                        "currency": {
+                                                                            "description": "ISO 4217 currency code.",
+                                                                            "type": "string",
+                                                                            "example": "EUR"
+                                                                        },
+                                                                        "amountDecimal": {
+                                                                            "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                            "type": "string",
+                                                                            "readOnly": true,
+                                                                            "example": "125.00"
+                                                                        }
+                                                                    },
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    },
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        "competitiveFeesByLinkType": {
+                                            "description": "The fees POST /seller/medias/{id}/apply-competitive-fees would set, per link type: one entry per link type it lowers, in the order dofollow, nofollow, citation, or null when it suggests none (exactly when `competitiveFees` is null). Per side, the highest of these is `competitiveFees`.",
+                                            "type": [
+                                                "array",
+                                                "null"
+                                            ],
+                                            "items": {
+                                                "required": [
+                                                    "linkType",
+                                                    "feeWhenSellerWritesPost",
+                                                    "feeWhenSellerDoesNotWritePost"
+                                                ],
+                                                "properties": {
+                                                    "linkType": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "dofollow",
+                                                            "nofollow",
+                                                            "citation"
+                                                        ]
+                                                    },
+                                                    "feeWhenSellerWritesPost": {
+                                                        "description": "The fee the apply sets for a post you write on this link type, or null when it keeps your fee on that side.",
+                                                        "allOf": [
+                                                            {
+                                                                "required": [
+                                                                    "amount",
+                                                                    "currency"
+                                                                ],
+                                                                "properties": {
+                                                                    "amount": {
+                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                        "type": "integer",
+                                                                        "example": 12500
+                                                                    },
+                                                                    "currency": {
+                                                                        "description": "ISO 4217 currency code.",
+                                                                        "type": "string",
+                                                                        "example": "EUR"
+                                                                    },
+                                                                    "amountDecimal": {
+                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                        "type": "string",
+                                                                        "readOnly": true,
+                                                                        "example": "125.00"
+                                                                    }
+                                                                },
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    "feeWhenSellerDoesNotWritePost": {
+                                                        "description": "The fee the apply sets for a post the buyer or Growwer writes on this link type, or null when it keeps your fee on that side.",
+                                                        "allOf": [
+                                                            {
+                                                                "required": [
+                                                                    "amount",
+                                                                    "currency"
+                                                                ],
+                                                                "properties": {
+                                                                    "amount": {
+                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                        "type": "integer",
+                                                                        "example": 12500
+                                                                    },
+                                                                    "currency": {
+                                                                        "description": "ISO 4217 currency code.",
+                                                                        "type": "string",
+                                                                        "example": "EUR"
+                                                                    },
+                                                                    "amountDecimal": {
+                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                        "type": "string",
+                                                                        "readOnly": true,
+                                                                        "example": "125.00"
+                                                                    }
+                                                                },
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        },
+                                        "createdAt": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ]
+                                },
+                                "warnings": {
+                                    "description": "Warnings about the save, empty when there are none. `saved_above_competitors`: the fees were saved, but the media still lists above the marketplaces that list the same domain cheaper, and some fee would list it under them. `saved_not_recommended`: the same, for a save that raised a fee or added a side or link type: the media is not recommended in buyers' projects while it lists above them, and stays in the catalogue. For either competition warning, `details.competitiveFees` holds the highest fee of each side that lists it under them (`feeWhenSellerWritesPost`, `feeWhenSellerDoesNotWritePost`, null when none does, the media does not offer that side, or no fee of that side keeps the media from being competitive, so that none needs lowering) and `details.competitorCount` how many marketplaces those are, never which nor their prices. On PATCH and bulk update, `saved_cancels_accepted_proposals` may also appear with `details.count`, the number of accepted managed-service proposals this save will cancel within a few minutes.",
+                                    "type": "array",
+                                    "items": {
+                                        "required": [
+                                            "code",
+                                            "message",
+                                            "details"
+                                        ],
+                                        "properties": {
+                                            "code": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "saved_above_competitors",
+                                                    "saved_not_recommended",
+                                                    "saved_cancels_accepted_proposals"
+                                                ]
+                                            },
+                                            "message": {
+                                                "type": "string",
+                                                "example": "Saved. The media still lists above the marketplaces that list the same domain cheaper. Setting the fees at most at the competitive fees in details lists it under them."
+                                            },
+                                            "details": {
+                                                "properties": {
+                                                    "competitiveFees": {
+                                                        "required": [
+                                                            "feeWhenSellerWritesPost",
+                                                            "feeWhenSellerDoesNotWritePost"
+                                                        ],
+                                                        "properties": {
+                                                            "feeWhenSellerWritesPost": {
+                                                                "required": [
+                                                                    "amount",
+                                                                    "currency"
+                                                                ],
+                                                                "properties": {
+                                                                    "amount": {
+                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                        "type": "integer",
+                                                                        "example": 12500
+                                                                    },
+                                                                    "currency": {
+                                                                        "description": "ISO 4217 currency code.",
+                                                                        "type": "string",
+                                                                        "example": "EUR"
+                                                                    },
+                                                                    "amountDecimal": {
+                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                        "type": "string",
+                                                                        "readOnly": true,
+                                                                        "example": "125.00"
+                                                                    }
+                                                                },
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "feeWhenSellerDoesNotWritePost": {
+                                                                "required": [
+                                                                    "amount",
+                                                                    "currency"
+                                                                ],
+                                                                "properties": {
+                                                                    "amount": {
+                                                                        "description": "Integer cents: 12500 is 125.00 EUR.",
+                                                                        "type": "integer",
+                                                                        "example": 12500
+                                                                    },
+                                                                    "currency": {
+                                                                        "description": "ISO 4217 currency code.",
+                                                                        "type": "string",
+                                                                        "example": "EUR"
+                                                                    },
+                                                                    "amountDecimal": {
+                                                                        "description": "Exact decimal of `amount` in major units: \"125.00\". An input may only echo it unchanged.",
+                                                                        "type": "string",
+                                                                        "readOnly": true,
+                                                                        "example": "125.00"
+                                                                    }
+                                                                },
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    },
+                                                    "competitorCount": {
+                                                        "type": "integer",
+                                                        "example": 1
+                                                    },
+                                                    "count": {
+                                                        "description": "Number of accepted managed-service proposals the save will cancel. Present for saved_cancels_accepted_proposals.",
+                                                        "type": "integer",
+                                                        "minimum": 1
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "error": {
+                                    "description": "The item error (paths are relative to the item), or null when the item saved.",
+                                    "required": [
+                                        "code",
+                                        "message",
+                                        "requestId"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "description": "A stable, machine-readable error code.",
+                                            "type": "string",
+                                            "example": "unauthorized"
+                                        },
+                                        "message": {
+                                            "description": "A human-readable explanation. It may change.",
+                                            "type": "string"
+                                        },
+                                        "requestId": {
+                                            "description": "UUID v4 generated per request, or the `X-Request-Id` you sent. Quote it when reporting a problem.",
+                                            "type": "string",
+                                            "example": "9b2f6c1e-4d7a-4e3b-8a5f-2c1d0e9f7a64"
+                                        },
+                                        "details": {
+                                            "description": "Extra data on some errors, such as the invalid fields of a validation_failed error.",
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        }
+                                    },
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "type": "object"
+                        }
+                    }
+                },
+                "required": [
+                    "items"
+                ]
+            },
+            "annotations": {
+                "title": "Edit up to 50 seller medias",
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": false,
                 "openWorldHint": false
             }
         },
@@ -4066,7 +6161,7 @@
                         ]
                     },
                     "competitiveFees": {
-                        "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, a fee above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with to that fee, and lowers by 1 EUR one fee of a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
+                        "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, the post fee that keeps the media from being competitive, only as far as needed, and keeps the other: that fee, when above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with, is lowered to that fee, and lowered by 1 EUR on a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
                         "allOf": [
                             {
                                 "required": [
@@ -9345,7 +11440,7 @@
                         ]
                     },
                     "competitiveFees": {
-                        "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, a fee above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with to that fee, and lowers by 1 EUR one fee of a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
+                        "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, the post fee that keeps the media from being competitive, only as far as needed, and keeps the other: that fee, when above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with, is lowered to that fee, and lowered by 1 EUR on a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
                         "allOf": [
                             {
                                 "required": [
@@ -13129,7 +15224,7 @@
                                     ]
                                 },
                                 "competitiveFees": {
-                                    "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, a fee above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with to that fee, and lowers by 1 EUR one fee of a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
+                                    "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, the post fee that keeps the media from being competitive, only as far as needed, and keeps the other: that fee, when above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with, is lowered to that fee, and lowered by 1 EUR on a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
                                     "allOf": [
                                         {
                                             "required": [
@@ -18843,7 +20938,7 @@
                                                 "object",
                                                 "null"
                                             ],
-                                            "description": "What you are paid for a post you write; null or left out when you do not offer it."
+                                            "description": "What you are paid for a post you write. Set null or omit when you do not offer it."
                                         },
                                         "feeWhenSellerDoesNotWritePost": {
                                             "required": [
@@ -18866,7 +20961,7 @@
                                                 "object",
                                                 "null"
                                             ],
-                                            "description": "What you are paid for a post the buyer or Growwer writes; null or left out when you do not offer it."
+                                            "description": "What you are paid for a post the buyer or Growwer writes. Set null or omit when you do not offer it."
                                         }
                                     },
                                     "type": "object"
@@ -19453,7 +21548,7 @@
                                 ]
                             },
                             "competitiveFees": {
-                                "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, a fee above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with to that fee, and lowers by 1 EUR one fee of a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
+                                "description": "The post fees Growwer suggests to sell more, as the seller media pages do, or null when it suggests none: for each side, the highest fee POST /seller/medias/{id}/apply-competitive-fees would set on that side, else null. The apply lowers, per link type, the post fee that keeps the media from being competitive, only as far as needed, and keeps the other: that fee, when above the highest whole-euro fee that lists the media at least 1 EUR below its cheapest price on the marketplaces Growwer compares with, is lowered to that fee, and lowered by 1 EUR on a link type that then still does not list the media at least 1 EUR below that price. It never raises a fee. Where it lowers several link types, this is the highest per side across them, so a link type's own new fee can be lower: `competitiveFeesByLinkType` gives the fees the apply sets on each link type.",
                                 "allOf": [
                                     {
                                         "required": [
@@ -19638,7 +21733,7 @@
                         ],
                         "properties": {
                             "warnings": {
-                                "description": "What the save left to know, empty when nothing. `saved_above_competitors`: the fees were saved, but the media still lists above the marketplaces that list the same domain cheaper, and some fee would list it under them. `saved_not_recommended`: the same, for a save that raised a fee or added a side or link type: the media is not recommended in buyers' projects while it lists above them, and stays in the catalogue. `details.competitiveFees` holds the highest fee of each side that lists it under them (`feeWhenSellerWritesPost`, `feeWhenSellerDoesNotWritePost`, null when none does or the media does not offer that side) and `details.competitorCount` how many marketplaces those are, never which nor their prices.",
+                                "description": "Warnings about the save, empty when there are none. `saved_above_competitors`: the fees were saved, but the media still lists above the marketplaces that list the same domain cheaper, and some fee would list it under them. `saved_not_recommended`: the same, for a save that raised a fee or added a side or link type: the media is not recommended in buyers' projects while it lists above them, and stays in the catalogue. For either competition warning, `details.competitiveFees` holds the highest fee of each side that lists it under them (`feeWhenSellerWritesPost`, `feeWhenSellerDoesNotWritePost`, null when none does, the media does not offer that side, or no fee of that side keeps the media from being competitive, so that none needs lowering) and `details.competitorCount` how many marketplaces those are, never which nor their prices. On PATCH and bulk update, `saved_cancels_accepted_proposals` may also appear with `details.count`, the number of accepted managed-service proposals this save will cancel within a few minutes.",
                                 "type": "array",
                                 "items": {
                                     "required": [
@@ -19651,7 +21746,8 @@
                                             "type": "string",
                                             "enum": [
                                                 "saved_above_competitors",
-                                                "saved_not_recommended"
+                                                "saved_not_recommended",
+                                                "saved_cancels_accepted_proposals"
                                             ]
                                         },
                                         "message": {
@@ -19659,10 +21755,6 @@
                                             "example": "Saved. The media still lists above the marketplaces that list the same domain cheaper. Setting the fees at most at the competitive fees in details lists it under them."
                                         },
                                         "details": {
-                                            "required": [
-                                                "competitiveFees",
-                                                "competitorCount"
-                                            ],
                                             "properties": {
                                                 "competitiveFees": {
                                                     "required": [
@@ -19732,6 +21824,11 @@
                                                 "competitorCount": {
                                                     "type": "integer",
                                                     "example": 1
+                                                },
+                                                "count": {
+                                                    "description": "Number of accepted managed-service proposals the save will cancel. Present for saved_cancels_accepted_proposals.",
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 }
                                             },
                                             "type": "object"
