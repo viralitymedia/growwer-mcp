@@ -3325,6 +3325,24 @@
                                 }
                             },
                             "type": "object",
+                            "example": {
+                                "id": "6f1c2a3b-8d4e-4f5a-9b6c-7d8e9f0a1b2c",
+                                "postOffer": {
+                                    "pricingOptions": [
+                                        {
+                                            "linkType": "dofollow",
+                                            "feeWhenSellerWritesPost": {
+                                                "amount": 12000,
+                                                "currency": "EUR"
+                                            },
+                                            "feeWhenSellerDoesNotWritePost": {
+                                                "amount": 10000,
+                                                "currency": "EUR"
+                                            }
+                                        }
+                                    ]
+                                }
+                            },
                             "additionalProperties": false
                         },
                         "maxItems": 50,
