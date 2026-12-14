@@ -194,7 +194,7 @@ jobs:
         # is the way to keep it out of the job altogether.
         env:
           MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
-        run: ./mcp-publisher login dns --domain growwer.com --private-key "$MCP_REGISTRY_PRIVATE_KEY"
+        run: ./mcp-publisher login http --domain growwer.com --private-key "$MCP_REGISTRY_PRIVATE_KEY"
       - run: ./mcp-publisher publish
 
   github-release:
