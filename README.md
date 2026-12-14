@@ -20,7 +20,7 @@
 
 Growwer is a marketplace of sponsored articles and link additions on third-party media, for brands,
 agencies and publishers. The MCP server exposes it to any MCP client, for buyers and for sellers, as
-**76 tools** (39 that read, 37 that change something) and **6 prompts**. One tool,
+**78 tools** (39 that read, 39 that change something) and **6 prompts**. One tool,
 `growwer_get_guide`, answers questions about Growwer itself and works without signing in, and so do
 the prompts.
 
