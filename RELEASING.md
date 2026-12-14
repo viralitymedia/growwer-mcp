@@ -32,7 +32,9 @@ everything before it is done and the hosted catalogue is current.
       those who may release can create one. Keep it separate from the step 3 ruleset, which has no
       bypass at all.
 
-2. **MCP registry.** The registry proves ownership of `com.growwer` through DNS.
+2. **MCP registry.** The registry proves ownership of `com.growwer` over HTTPS: it fetches
+   `https://growwer.com/.well-known/mcp-registry-auth`, refuses a redirect, and checks the signature
+   `mcp-publisher login` makes with the private key against the public key in it.
 
    ```bash
    openssl genpkey -algorithm Ed25519 -out key.pem
@@ -44,12 +46,16 @@ everything before it is done and the hosted catalogue is current.
 
    The third command stores the private key as the secret `MCP_REGISTRY_PRIVATE_KEY` in the
    environment `mcp-registry` from step 1.2: `gh secret set` reads it from standard input, so it is
-   never printed or put on a command line. Then add a TXT record on `growwer.com`, with the second
-   command's output as the public key:
+   never printed or put on a command line. Then serve the second command's output as the public key
+   at that address, from the website repository (`viralitymedia/growwer-website`, file
+   `public/.well-known/mcp-registry-auth`):
 
    ```
-   growwer.com. IN TXT "v=MCPv1; k=ed25519; p=<public key>"
+   v=MCPv1; k=ed25519; p=<public key>
    ```
+
+   The file stays for as long as releases publish to the registry: without it, the `registry` job
+   fails at `mcp-publisher login`. A new key replaces the secret and the file together.
 
 3. **Repository settings.**
    - A ruleset on `main`: pull requests only, squash or merge, no force pushes and no deletion, with
