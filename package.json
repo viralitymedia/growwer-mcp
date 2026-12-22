@@ -1,6 +1,6 @@
 {
   "name": "@growwer/mcp",
-  "version": "1.1.1",
+  "version": "2.0.0",
   "mcpName": "com.growwer/growwer",
   "description": "Stdio bridge to the hosted Growwer MCP server for the sponsored article marketplace.",
   "keywords": [
@@ -37,7 +37,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22"
   },
   "publishConfig": {
     "access": "public",
@@ -59,7 +59,7 @@
     "@modelcontextprotocol/server": "^2.4.0"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^22.20.8",
     "typescript": "^5.9.0"
   }
 }
